@@ -6,6 +6,7 @@
   "license": "MIT",
   "engines": { "node": ">=22" },
   "scripts": {
+    "doctor": "node scripts/doctor.js",
     "dev": "node apps/web/server.js",
     "start": "node apps/web/server.js",
     "test": "npm run test:py && npm run test:node",

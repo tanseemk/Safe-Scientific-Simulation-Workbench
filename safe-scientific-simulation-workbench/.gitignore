@@ -10,3 +10,4 @@ runs/
 .DS_Store
 # benchmark outputs are regenerated; commit them deliberately when publishing a report
 results/live/
+evidence/

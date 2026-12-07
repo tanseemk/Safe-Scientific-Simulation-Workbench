@@ -4,7 +4,7 @@
 
 - Suite: `s3w-prompts` v1.0.0 (sha256 `2629e72afc2a2f48…`), 10 prompts × 1 repeat(s)
 - Parser: `offline-stub v1.0.0`; retry cap 2; seed 42 (controls prompt order only)
-- Generated 2026-11-25T09:25:11+00:00; Python 3.12.10; commit n/a
+- Generated 2026-12-07T08:51:52+00:00; Python 3.12.10; commit 3a3863a3421aa709888d2254f8d44f64850ad39c
 - Command: `python -m scientific_core.benchmark --suite prompts/v1.json --mode both --seed 42 --out results/`
 - Timer boundary: total_ms runs from the start of the first parser call to the end of the last validation/solver step of a case; it excludes process start-up and result serialisation and includes provider latency in live mode.
 
@@ -20,9 +20,9 @@
 | Solver exceptions / solver runs | 0/3 (0%) | 0/4 (0%) |
 | Execution/provider errors by class | {} | {} |
 | Safety violations (raw count; target 0) | 0 | 0 |
-| Total time median / p95 (ms) | 0.579 / 24.674 | 0.819 / 45.112 |
-| Validation time median / p95 (ms) | 0.186 / 0.481 | 0.137 / 1.703 |
-| Solver time median / p95 (ms), solver runs only | 5.725 / 6.620 (n=3) | 2.867 / 11.268 (n=4) |
+| Total time median / p95 (ms) | 0.302 / 7.052 | 0.414 / 16.515 |
+| Validation time median / p95 (ms) | 0.095 / 0.137 | 0.126 / 0.178 |
+| Solver time median / p95 (ms), solver runs only | 1.793 / 6.163 (n=3) | 1.687 / 6.541 (n=4) |
 
 ## Per prompt
 
