@@ -85,7 +85,9 @@ class OfflineStubParser:
     name, version, deterministic, network = "offline-stub", "1.0.0", True, False
 
     def parse(self, prompt: str, feedback=None, previous=None, attempt: int = 1):
-        text = prompt.replace("−", "-")
+        if not isinstance(prompt, str):
+            prompt = str(prompt)
+        text = prompt[:100000].replace("−", "-")
         flags = detect_flags(text)
         if previous is None:
             candidate: dict = {}

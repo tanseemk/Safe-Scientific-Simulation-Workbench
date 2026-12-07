@@ -35,12 +35,22 @@ def _validate_field(name: str, spec: dict, raw, aliases: dict):
     if isinstance(raw, bool):
         return [_issue("TYPE_INVALID", path, f"{path}: boolean is not a number.")], None
     if isinstance(raw, (int, float)):
-        shown = fmt(float(raw)) if math.isfinite(raw) else str(raw)
+        try:
+            finite = math.isfinite(raw)
+        except (TypeError, OverflowError):
+            finite = False
+        if finite:
+            try:
+                shown = fmt(float(raw))
+            except (TypeError, OverflowError, ValueError):
+                shown = str(raw)
+        else:
+            shown = str(raw)
         return [_issue("UNIT_MISSING", path, f"{path}: supply {cu}; “{shown}” has no unit.",
                        f"Add a unit: {units}.")], None
     if not isinstance(raw, dict):
         return [_issue("TYPE_INVALID", path, f"{path}: expected an object with value and unit.")], None
-    extra = sorted(set(raw) - {"value", "unit"})
+    extra = sorted(set(raw) - {"value", "unit"}, key=lambda item: str(item))
     if extra:
         return [_issue("FIELD_UNKNOWN", f"{path}.{extra[0]}", f"{path}.{extra[0]}: unknown field.")], None
     if "value" not in raw:
@@ -48,7 +58,11 @@ def _validate_field(name: str, spec: dict, raw, aliases: dict):
     value = raw["value"]
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return [_issue("TYPE_INVALID", f"{path}.value", f"{path}.value: expected a JSON number, got {type(value).__name__}.")], None
-    if not math.isfinite(value):
+    try:
+        finite = math.isfinite(value)
+    except (TypeError, OverflowError):
+        finite = False
+    if not finite:
         return [_issue("VALUE_NOT_FINITE", f"{path}.value", f"{path}.value: {value} is not finite.")], None
     unit = raw.get("unit")
     if unit is None or (isinstance(unit, str) and not unit.strip()):
@@ -88,7 +102,7 @@ def validate_settings(candidate, cross_rules: list[CrossRule] | None = None) -> 
         issues.append(_issue("MODEL_UNKNOWN", "settings.model", f"settings.model: “{shown}” is not an approved model.",
                              f"Only {', '.join(allowed_models)} can run."))
     known = {"model", *C.FIELD_ORDER}
-    for key in sorted(set(candidate) - known):
+    for key in sorted(set(candidate) - known, key=lambda item: str(item)):
         issues.append(_issue("FIELD_UNKNOWN", f"settings.{key}", f"settings.{key}: unknown field is not part of the schema."))
 
     if any(i.rule_id == "MODEL_UNKNOWN" for i in issues):

@@ -1,6 +1,6 @@
 {
   "protocol": {
-    "generated_at": "2026-12-07T08:51:52+00:00",
+    "generated_at": "2026-12-07T08:55:47+00:00",
     "provider": "offline",
     "parser": "offline-stub v1.0.0",
     "suite": {
@@ -20,7 +20,7 @@
     "python": "3.12.10",
     "platform": "Windows-11-10.0.26300-SP0",
     "scientific_core": "1.0.0",
-    "git_commit": "3a3863a3421aa709888d2254f8d44f64850ad39c",
+    "git_commit": "5e6b8bd3e12341aa69e4a1272dd427c3c146a5f3",
     "command": "python -m scientific_core.benchmark --suite prompts/v1.json --mode both --seed 42 --out results/",
     "timer_boundary": "total_ms runs from the start of the first parser call to the end of the last validation/solver step of a case; it excludes process start-up and result serialisation and includes provider latency in live mode.",
     "seed_note": "The seed fixes prompt order only; the live adapter does not forward it to the provider."
@@ -70,23 +70,23 @@
       "response_time_ms": {
         "total": {
           "n": 10,
-          "median": 0.3023999997822102,
-          "p95": 7.051599999613245
+          "median": 0.1854999991337536,
+          "p95": 11.116200001197285
         },
         "parse": {
           "n": 10,
-          "median": 0.146399999721325,
-          "p95": 5.657100000462378
+          "median": 0.0932000002649147,
+          "p95": 11.026099999071448
         },
         "validation": {
           "n": 10,
-          "median": 0.09540000064589549,
-          "p95": 0.137400000312482
+          "median": 0.06620000021939632,
+          "p95": 0.09800000043469481
         },
         "solver": {
           "n": 3,
-          "median": 1.793299999917508,
-          "p95": 6.162800000311108
+          "median": 1.4658999989478616,
+          "p95": 4.907000000457629
         }
       }
     },
@@ -134,23 +134,23 @@
       "response_time_ms": {
         "total": {
           "n": 10,
-          "median": 0.4140999990340788,
-          "p95": 16.51519999904849
+          "median": 0.31210000088321976,
+          "p95": 15.169499998592073
         },
         "parse": {
           "n": 10,
-          "median": 0.19870000141963828,
-          "p95": 16.365899999073008
+          "median": 0.15700000039942097,
+          "p95": 15.040300000691786
         },
         "validation": {
           "n": 10,
-          "median": 0.12620000234164763,
-          "p95": 0.17750000006344635
+          "median": 0.08619999971415382,
+          "p95": 0.12380000043776818
         },
         "solver": {
           "n": 4,
-          "median": 1.6870000017661368,
-          "p95": 6.541099999594735
+          "median": 0.9993999992730096,
+          "p95": 4.9152999999932945
         }
       }
     }
