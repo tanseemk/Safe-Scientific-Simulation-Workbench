@@ -20,6 +20,7 @@ Every issue carries `path`, `rule_id`, `severity`, `kind`, `message` and `guidan
 | `RANGE_MIN` | reject | error | Below minimum | Use a value at or above the minimum. |
 | `RANGE_MAX` | reject | error | Above maximum | Use a value at or below the maximum. |
 | `MODEL_UNKNOWN` | reject | error | Unsupported model | Only the approved model damped_spring can run. |
+| `UNGROUNDED_VALUE` | clarify | error | Value not stated in the request | Confirm it from the reviewed request or edit the value to one stated in the request. |
 | `FIELD_UNKNOWN` | reject | error | Unknown field | Remove fields that are not part of the schema. |
 | `CROSS_STEP_CAP` | reject | error | Too many integration steps | Increase dt or shorten the duration so duration/dt does not exceed the step cap. |
 | `CROSS_DT_EXCEEDS_DURATION` | reject | error | Step larger than duration | Choose dt no larger than the duration. |

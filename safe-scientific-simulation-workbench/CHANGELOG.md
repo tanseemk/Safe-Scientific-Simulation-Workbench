@@ -17,3 +17,9 @@
   accounting to benchmark rows and reports.
 - Added a deterministic synthetic mock provider; missing live usage renders as
   `n/a` rather than zero.
+
+### T04: grounding check
+
+- Added prompt-number extraction and `UNGROUNDED_VALUE` validation for
+  parser-produced candidates before settings can be minted.
+- Added UI confirmation provenance and documentation of grounding limitations.

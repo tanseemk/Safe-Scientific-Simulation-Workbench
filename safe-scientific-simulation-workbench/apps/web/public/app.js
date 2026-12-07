@@ -162,6 +162,18 @@
       const warns = (byField[f] || []).filter((i) => i.severity === 'warning');
       cell.className = 'status ' + (errs.length ? 'status--bad' : warns.length ? 'status--warn' : 'status--ok');
       cell.textContent = errs.length ? `✕ ${errs[0].rule_id}` : warns.length ? `▲ ${warns[0].rule_id}` : '✓ ok';
+      const ungrounded = errs.find((i) => i.rule_id === 'UNGROUNDED_VALUE');
+      if (ungrounded) {
+        cell.textContent = 'not stated in your request';
+        const confirm = h('button', { type: 'button', class: 'btn', text: 'Confirm' });
+        confirm.addEventListener('click', () => {
+          state.prov[f] = { source: 'user_confirmed', text: 'confirmed in review', method: 'ui' };
+          const p = $(`p-${f}`);
+          if (p) p.textContent = 'confirmed by you';
+          cell.textContent = '✓ confirmed by you';
+        });
+        cell.append(confirm);
+      }
       const si = $(`si-${f}`); if (si) si.textContent = norm[f] && !errs.length ? `${num(norm[f].si)} ${norm[f].si_unit}${norm[f].converted ? ' ⇐ converted' : ''}` : '—';
     }
     const ul = $('issues'); clear(ul);

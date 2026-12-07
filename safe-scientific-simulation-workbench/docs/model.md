@@ -10,3 +10,6 @@ The workbench simulates one model: `m x″ + c x′ + k x = 0`, a linear one-dim
 - **Bounds** are engineering/resource limits; see [settings reference](reference/settings.md).
 
 Everything above the line `Assumptions` in each generated page is derived from the canonical schema.
+
+Parser candidates are additionally checked for request grounding. See
+[prompt grounding](grounding.md) for matching rules and limitations.

@@ -85,7 +85,7 @@ def _validate_field(name: str, spec: dict, raw, aliases: dict):
     return issues, entry
 
 
-def validate_settings(candidate, cross_rules: list[CrossRule] | None = None) -> ValidationReport:
+def validate_settings(candidate, cross_rules: list[CrossRule] | None = None, context: dict | None = None) -> ValidationReport:
     """Validate a candidate settings object. Never raises on bad input."""
     ver = C.schema_version()
     ex = C.ext()
@@ -123,6 +123,10 @@ def validate_settings(candidate, cross_rules: list[CrossRule] | None = None) -> 
             r_issues, r_derived = rule(si)
             issues.extend(r_issues)
             derived.update(r_derived)
+
+    if isinstance(context, dict) and isinstance(context.get("prompt"), str):
+        from ..grounding import check_grounding
+        issues.extend(check_grounding(context["prompt"], candidate))
 
     errors = [i for i in issues if i.severity == "error"]
     if any(i.kind == "reject" for i in errors):

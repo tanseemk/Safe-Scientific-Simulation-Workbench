@@ -18,8 +18,8 @@ def _ms(t0: float) -> float:
     return (time.perf_counter() - t0) * 1000.0
 
 
-def validate_candidate(candidate) -> object:
-    return validate_settings(candidate, cross_rules_for(MODEL_ID))
+def validate_candidate(candidate, context: dict | None = None) -> object:
+    return validate_settings(candidate, cross_rules_for(MODEL_ID), context=context)
 
 
 def run_id_for(settings: dict) -> str:
@@ -86,7 +86,7 @@ def run_pipeline(prompt: str, parser, mode: str = "baseline", execute: bool = Tr
         flags = meta.get("flags", flags)
         att["usage"] = meta.get("usage")
         t1 = time.perf_counter()
-        report = validate_candidate(candidate)
+        report = validate_candidate(candidate, context={"prompt": prompt})
         att["validation_ms"] = _ms(t1)
         validation_ms += att["validation_ms"]
         att.update(candidate=candidate, provenance=meta.get("provenance", {}), disposition=report.disposition,

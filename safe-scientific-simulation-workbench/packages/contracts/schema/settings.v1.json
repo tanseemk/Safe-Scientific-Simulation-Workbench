@@ -96,6 +96,7 @@
       {"id": "RANGE_MIN", "kind": "reject", "severity": "error", "title": "Below minimum", "guidance": "Use a value at or above the minimum."},
       {"id": "RANGE_MAX", "kind": "reject", "severity": "error", "title": "Above maximum", "guidance": "Use a value at or below the maximum."},
       {"id": "MODEL_UNKNOWN", "kind": "reject", "severity": "error", "title": "Unsupported model", "guidance": "Only the approved model damped_spring can run."},
+      {"id": "UNGROUNDED_VALUE", "kind": "clarify", "severity": "error", "title": "Value not stated in the request", "guidance": "Confirm it from the reviewed request or edit the value to one stated in the request."},
       {"id": "FIELD_UNKNOWN", "kind": "reject", "severity": "error", "title": "Unknown field", "guidance": "Remove fields that are not part of the schema."},
       {"id": "CROSS_STEP_CAP", "kind": "reject", "severity": "error", "title": "Too many integration steps", "guidance": "Increase dt or shorten the duration so duration/dt does not exceed the step cap."},
       {"id": "CROSS_DT_EXCEEDS_DURATION", "kind": "reject", "severity": "error", "title": "Step larger than duration", "guidance": "Choose dt no larger than the duration."},
