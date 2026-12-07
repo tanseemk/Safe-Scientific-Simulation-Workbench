@@ -1,5 +1,17 @@
 # Verification record
 
+## v1.4 baseline (2026-12-07)
+
+Observed in the local repository before v1.4 changes:
+
+- 80 Python tests passed.
+- 14 Node tests passed.
+- 5/5 examples passed.
+- Documentation drift check passed.
+- Offline benchmark: baseline 9/10, feedback 10/10, 7 retries, safety violations 0/0.
+- Held-out suite/benchmark command is not present in this snapshot, so it was not run.
+- Environment: Python 3.12 via `py -3.12` launcher and Node v26.13.1 on Windows.
+
 Checks actually run when this archive was produced (sandbox: Linux, Python 3.12.3, Node v22.23.5, no network), from a fresh copy of the tree:
 
 | Check | Command | Outcome |
