@@ -59,3 +59,7 @@ Your prompt text is sent to the provider. The adapter has been tested only with 
 ## Honest scope
 
 The offline parser is a deterministic fixture used to prove the harness; its baseline-versus-feedback gap is **not** evidence about language models. The 10-prompt suite is a pilot. Run the live protocol (`--provider live --repeats 5`) before drawing conclusions.
+
+On this fixture, the default `smart` retry policy gives 10/10 feedback task
+success with 2 retries; the legacy `always` policy gives 10/10 with 7 retries.
+These are fixture measurements, not language-model evidence.

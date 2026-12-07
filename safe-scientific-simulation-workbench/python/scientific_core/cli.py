@@ -33,9 +33,12 @@ def op_interpret(req: dict) -> dict:
     if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > MAX_PROMPT:
         return {"error": {"code": "bad_prompt", "message": f"prompt must be 1-{MAX_PROMPT} characters"}}
     mode, provider = req.get("mode", "baseline"), req.get("provider", "offline")
+    retry_policy = req.get("retry_policy", "smart")
     if mode not in ("baseline", "feedback") or provider not in ("offline", "live", "mock"):
         return {"error": {"code": "bad_request", "message": "mode must be baseline|feedback; provider offline|live|mock"}}
-    return run_pipeline(prompt, get_parser(provider), mode, execute=False)
+    if retry_policy not in ("always", "smart"):
+        return {"error": {"code": "bad_request", "message": "retry_policy must be always|smart"}}
+    return run_pipeline(prompt, get_parser(provider), mode, execute=False, retry_policy=retry_policy)
 
 
 def op_execute(req: dict) -> dict:
@@ -88,7 +91,8 @@ def main(argv=None) -> int:
     s = sub.add_parser("simulate", help="parse, validate, run and check one request")
     s.add_argument("--prompt", required=True)
     s.add_argument("--mode", choices=["baseline", "feedback"], default="feedback")
-    s.add_argument("--provider", choices=["offline", "live"], default="offline")
+    s.add_argument("--provider", choices=["offline", "live", "mock"], default="offline")
+    s.add_argument("--retry-policy", choices=["always", "smart"], default="smart")
     v = sub.add_parser("validate", help="validate a settings JSON file")
     v.add_argument("file")
     b = sub.add_parser("bridge")
@@ -102,7 +106,7 @@ def main(argv=None) -> int:
         print(json.dumps(rep.to_dict(), indent=2, ensure_ascii=False))
         return 0 if rep.valid else 1
     try:
-        res = run_pipeline(a.prompt, get_parser(a.provider), a.mode)
+        res = run_pipeline(a.prompt, get_parser(a.provider), a.mode, retry_policy=a.retry_policy)
     except ProviderError as exc:
         print(f"provider error ({exc.kind}): {exc}", file=sys.stderr)
         return 2

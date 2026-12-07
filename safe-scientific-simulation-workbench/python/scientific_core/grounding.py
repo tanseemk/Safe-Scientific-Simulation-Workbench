@@ -38,6 +38,42 @@ def _close(a: float, b: float) -> bool:
     return abs(a - b) <= 1e-12 + 1e-9 * abs(b)
 
 
+def unconsumed_numbers(prompt: str, candidate: dict) -> list[float]:
+    if not isinstance(candidate, dict):
+        return prompt_numbers(prompt)
+    numbers = prompt_numbers(prompt)
+    consumed = set()
+    specs = C.field_specs()
+    aliases = C.ext()["unit_aliases"]
+    from .validation.units import normalise_unit, to_si
+    for name, spec in specs.items():
+        raw = candidate.get(name)
+        if not isinstance(raw, dict):
+            continue
+        value = raw.get("value")
+        unit = raw.get("unit")
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            continue
+        try:
+            value = float(value)
+        except (TypeError, ValueError, OverflowError):
+            continue
+        for i, number in enumerate(numbers):
+            if i in consumed:
+                continue
+            if _close(number, value):
+                consumed.add(i)
+                continue
+            canon = normalise_unit(unit if isinstance(unit, str) else "", spec["units"], aliases)
+            if canon is not None:
+                si = to_si(value, canon, spec["units"])
+                for allowed_unit, factor in spec["units"].items():
+                    if _close(number * factor, si):
+                        consumed.add(i)
+                        break
+    return [number for i, number in enumerate(numbers) if i not in consumed]
+
+
 def check_grounding(prompt: str, candidate: dict) -> list:
     if not isinstance(candidate, dict):
         return []

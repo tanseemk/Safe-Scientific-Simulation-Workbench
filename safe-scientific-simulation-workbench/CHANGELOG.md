@@ -23,3 +23,10 @@
 - Added prompt-number extraction and `UNGROUNDED_VALUE` validation for
   parser-produced candidates before settings can be minted.
 - Added UI confirmation provenance and documentation of grounding limitations.
+
+### T05: smarter retry policy
+
+- Added `smart`/`always` retry policies to the pipeline, CLI, benchmark, and API.
+- Added skipped-retry and stop-reason accounting.
+- Measured 10/10 task success for both policies on the pilot fixture; smart used
+  2 retries versus 7 for always.

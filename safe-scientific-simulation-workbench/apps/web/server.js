@@ -83,7 +83,8 @@ route('GET', '/api/prompts', async () => {
 
 route('POST', '/api/interpret', async (req) => {
   const body = await readJson(req);
-  const out = await callPython('interpret', { prompt: body.prompt, mode: body.mode, provider: body.provider });
+  const out = await callPython('interpret', { prompt: body.prompt, mode: body.mode, provider: body.provider,
+    retry_policy: body.retry_policy || 'smart' });
   if (isBridgeError(out)) return [400, out]; // pipeline results may carry error:{class,message}; bridge errors carry error:{code,message}
   return [200, out];
 });

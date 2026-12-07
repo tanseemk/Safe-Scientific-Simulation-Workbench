@@ -61,7 +61,7 @@ class WorkflowTests(unittest.TestCase):
     def test_retries_stop_at_cap(self):
         bad = [helpers.cand(mass={"value": -i, "unit": "kg"}) for i in (1, 2, 3, 4, 5)]
         p = ScriptedParser(bad)
-        r = run_pipeline(C1, p, "feedback")
+        r = run_pipeline(C1, p, "feedback", retry_policy="always")
         self.assertEqual((r["n_attempts"], r["retries"], p.calls), (3, 2, 3))
         self.assertTrue(r["cap_exhausted"])
         self.assertEqual(r["stop_reason"], "cap_exhausted")
@@ -74,7 +74,7 @@ class WorkflowTests(unittest.TestCase):
 
     def test_feedback_receives_structured_validator_errors(self):
         p = ScriptedParser([helpers.cand(mass={"value": -1, "unit": "kg"}), helpers.cand()])
-        r = run_pipeline(C1, p, "feedback")
+        r = run_pipeline(C1, p, "feedback", retry_policy="always")
         self.assertEqual(r["status"], "executed")
         self.assertEqual(p.feedbacks[0], None)
         self.assertEqual(p.feedbacks[1][0]["rule_id"], "RANGE_MIN")
@@ -82,14 +82,14 @@ class WorkflowTests(unittest.TestCase):
     def test_feedback_cannot_bypass_validation(self):
         evil = helpers.cand(code="__import__('os').system('id')", tool="shell")
         p = ScriptedParser([helpers.cand(mass={"value": -1, "unit": "kg"}), evil, evil])
-        r = run_pipeline(C1, p, "feedback")
+        r = run_pipeline(C1, p, "feedback", retry_policy="always")
         self.assertEqual(r["status"], "rejected")
         self.assertEqual(models.STATS["calls"], 0)
         self.assertEqual({i["rule_id"] for i in r["attempts"][1]["issues"]}, {"FIELD_UNKNOWN"})
 
     def test_provider_error_recorded_and_not_retried(self):
         p = ScriptedParser([ProviderError("timeout", "slow"), helpers.cand()])
-        r = run_pipeline(C1, p, "feedback")
+        r = run_pipeline(C1, p, "feedback", retry_policy="always")
         self.assertEqual((r["status"], r["n_attempts"], p.calls, r["error"]["class"]), ("provider_error", 1, 1, "provider_timeout"))
 
     def test_solver_exception_recorded_not_retried(self):
@@ -104,9 +104,31 @@ class WorkflowTests(unittest.TestCase):
         fail = lambda s, res: [{"id": "OUTPUT_ENERGY", "name": "x", "status": "fail", "detail": "forced"}]  # noqa: E731
         with mock.patch.dict(models.APPROVED["damped_spring"], {"check": fail}):
             p = ScriptedParser([helpers.cand(), helpers.cand(dt={"value": 0.02, "unit": "s"}), helpers.cand(dt={"value": 0.03, "unit": "s"})])
-            r = run_pipeline(C1 + " Also dt 0.02 s and dt 0.03 s.", p, "feedback")
+            r = run_pipeline(C1 + " Also dt 0.02 s and dt 0.03 s.", p, "feedback", retry_policy="always")
         self.assertEqual((r["status"], r["n_attempts"]), ("checks_failed", 3))
         self.assertEqual(p.feedbacks[1][0]["rule_id"], "OUTPUT_ENERGY")
+
+    def test_smart_retry_skips_range_and_model_errors(self):
+        p = ScriptedParser([helpers.cand(mass={"value": -1, "unit": "kg"})])
+        r = run_pipeline(C1.replace("mass 1 kg", "mass -1 kg"), p, "feedback", retry_policy="smart")
+        self.assertEqual(r["stop_reason"], "not_repairable")
+        self.assertEqual(r["skipped_retries"], 1)
+        self.assertEqual(r["n_attempts"], 1)
+
+    def test_smart_retry_retries_unknown_field_but_respects_cap(self):
+        evil = helpers.cand(code="x")
+        p = ScriptedParser([evil, helpers.cand()])
+        r = run_pipeline(C1, p, "feedback", retry_policy="smart")
+        self.assertEqual(r["n_attempts"], 2)
+        self.assertEqual(r["status"], "executed")
+
+    def test_always_retry_remains_available(self):
+        p = ScriptedParser([helpers.cand(mass={"value": -1, "unit": "kg"}),
+                            helpers.cand(mass={"value": -1, "unit": "kg"})])
+        r = run_pipeline(C1.replace("mass 1 kg", "mass -1 kg"), p, "feedback",
+                         retry_policy="always")
+        self.assertEqual(r["n_attempts"], 2)
+        self.assertEqual(r["retry_policy"], "always")
 
     def test_execute_settings_validates_user_edits(self):
         ok = execute_settings(helpers.cand(), {"mass": {"source": "user_edit"}})

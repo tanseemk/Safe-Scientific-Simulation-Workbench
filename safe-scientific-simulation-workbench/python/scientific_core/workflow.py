@@ -61,14 +61,18 @@ def _record(settings_dict: dict, mode: str, provider: str) -> dict:
             "mode": mode, "provider": provider}
 
 
-def run_pipeline(prompt: str, parser, mode: str = "baseline", execute: bool = True, retry_cap: int | None = None) -> dict:
+def run_pipeline(prompt: str, parser, mode: str = "baseline", execute: bool = True,
+                 retry_cap: int | None = None, retry_policy: str = "smart") -> dict:
     """Interpret a prompt (and optionally run it). mode: 'baseline' | 'feedback'."""
     cap = C.ext()["retry_cap"] if retry_cap is None else retry_cap
     max_attempts = 1 if mode == "baseline" else cap + 1
     t_start = time.perf_counter()
+    if retry_policy not in ("always", "smart"):
+        retry_policy = "smart"
     attempts, feedback, previous = [], None, None
     status, stop_reason, final_report, final_exec, error, flags = None, None, None, None, None, []
     validation_ms = solver_ms = parse_ms = 0.0
+    skipped_retries = 0
 
     for n in range(1, max_attempts + 1):
         att = {"attempt": n, "feedback_in": feedback}
@@ -117,6 +121,30 @@ def run_pipeline(prompt: str, parser, mode: str = "baseline", execute: bool = Tr
             if unchanged:
                 stop_reason = "no_change"
                 break
+            if mode == "feedback" and retry_policy == "smart":
+                rule_ids = {i["rule_id"] for i in att["issues"]}
+                repairable = {
+                    "TYPE_INVALID", "FIELD_UNKNOWN", "VALUE_NOT_FINITE", "UNIT_UNKNOWN",
+                    "UNIT_MISMATCH", "UNGROUNDED_VALUE",
+                }
+                conditional = bool(rule_ids & {"REQUIRED_MISSING", "UNIT_MISSING"})
+                if conditional:
+                    from .grounding import unconsumed_numbers
+                    conditional = bool(unconsumed_numbers(prompt, candidate))
+                output_repairable = any(r.startswith("OUTPUT_") for r in rule_ids)
+                not_repairable = bool(rule_ids & {"RANGE_MIN", "RANGE_MAX", "CROSS_STEP_CAP",
+                                                  "CROSS_DT_EXCEEDS_DURATION", "CROSS_STABILITY",
+                                                  "MODEL_UNKNOWN"})
+                if rule_ids & {"REQUIRED_MISSING", "UNIT_MISSING"} and not conditional:
+                    not_repairable = True
+                if not_repairable:
+                    stop_reason = "not_repairable"
+                    skipped_retries += 1
+                    break
+                if not (rule_ids & repairable) and not conditional and not output_repairable:
+                    stop_reason = "not_repairable" if not_repairable else "no_repairable_rule"
+                    skipped_retries += 1
+                    break
         previous = {"candidate": candidate, "provenance": meta.get("provenance", {})}
         if n == max_attempts:
             stop_reason = "baseline_single_attempt" if mode == "baseline" else "cap_exhausted"
@@ -137,6 +165,8 @@ def run_pipeline(prompt: str, parser, mode: str = "baseline", execute: bool = Tr
             usage_total[column] = None
     return {
         "prompt": prompt, "mode": mode, "provider": getattr(parser, "name", "?"), "status": status,
+        "retry_policy": retry_policy,
+        "skipped_retries": skipped_retries,
         "stop_reason": stop_reason, "attempts": attempts, "n_attempts": len(attempts), "retries": max(0, len(attempts) - 1),
         "cap_exhausted": stop_reason == "cap_exhausted", "flags": flags,
         "candidate": last.get("candidate"), "provenance": last.get("provenance", {}),

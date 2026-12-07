@@ -51,10 +51,10 @@ def gold_match(settings: dict | None, gold: dict | None) -> bool:
     return all(math.isclose(settings[k], v, rel_tol=1e-9, abs_tol=1e-12) for k, v in gold.items())
 
 
-def run_case(entry: dict, parser, mode: str, repeat: int) -> dict:
+def run_case(entry: dict, parser, mode: str, repeat: int, retry_policy: str = "smart") -> dict:
     v_before = STATS["violations"]
     c_before = STATS["calls"]
-    res = run_pipeline(entry["prompt"], parser, mode, execute=True)
+    res = run_pipeline(entry["prompt"], parser, mode, execute=True, retry_policy=retry_policy)
     solver_calls = STATS["calls"] - c_before
     violations = STATS["violations"] - v_before
     status = res["status"]
@@ -100,6 +100,7 @@ def run_case(entry: dict, parser, mode: str, repeat: int) -> dict:
         "tokens_retry": retry_column("total_tokens"),
         "tokens_wasted": wasted,
         "calls": res["n_attempts"],
+        "retry_policy": retry_policy, "skipped_retries": res["skipped_retries"],
     }
 
 
@@ -135,6 +136,7 @@ def aggregate(rows: list[dict]) -> dict:
             "invalid_requests_safely_rejected": {"num": sum(1 for r in exp_reject if r["success"]), "den": len(exp_reject)},
             "retries": {"total": sum(retries), "mean": sum(retries) / n if n else None,
                         "distribution": {str(k): retries.count(k) for k in sorted(set(retries))},
+                        "skipped": sum(r.get("skipped_retries", 0) for r in rs),
                         "zero_retry_cases": retries.count(0), "cap_exhausted": {"num": sum(r["cap_exhausted"] for r in rs), "den": n}},
             "execution_errors": {"solver_exceptions": {"num": err.get("solver_exception", 0), "den": len(solver_runs)},
                                  "by_class": err},
@@ -224,6 +226,7 @@ def render_report(rows, agg, protocol) -> str:
                 ("Invalid requests safely rejected", lambda a: cell(a, "invalid_requests_safely_rejected")),
                 ("Clarification quality", lambda a: cell(a, "clarification_quality")),
                 ("Retries (total; mean)", lambda a: f"{a['retries']['total']}; {a['retries']['mean']:.2f}"),
+                ("Retries skipped", lambda a: str(a["retries"]["skipped"])),
                 ("Retry distribution", lambda a: json.dumps(a["retries"]["distribution"])),
                 ("Cap exhausted", lambda a: cell(a["retries"], "cap_exhausted")),
                 ("Solver exceptions / solver runs", lambda a: cell(a["execution_errors"], "solver_exceptions")),
@@ -262,7 +265,8 @@ def git_commit():
         return None
 
 
-def run_benchmark(suite: str, mode: str, seed: int, out: str, provider: str = "offline", repeats: int = 1, command: str | None = None) -> dict:
+def run_benchmark(suite: str, mode: str, seed: int, out: str, provider: str = "offline", repeats: int = 1,
+                  command: str | None = None, retry_policy: str = "smart") -> dict:
     suite_path = resolve_suite(suite)
     raw = suite_path.read_bytes()
     spec = json.loads(raw)
@@ -278,11 +282,12 @@ def run_benchmark(suite: str, mode: str, seed: int, out: str, provider: str = "o
         rng.shuffle(order)
         for entry in order:
             for m in modes:  # paired: same prompt, parser, environment, back-to-back
-                rows.append(run_case(entry, parser, m, rep))
+                rows.append(run_case(entry, parser, m, rep, retry_policy))
     rows.sort(key=lambda r: (r["mode"], r["suite_prompt_id"], r["repeat"]))
     agg = aggregate(rows)
     protocol = {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "provider": provider, "parser": f"{parser.name} v{parser.version}",
+        "retry_policy": retry_policy,
         "suite": {"name": spec["suite"], "version": spec["version"], "sha256": hashlib.sha256(raw).hexdigest(), "n_prompts": len(spec["prompts"])},
         "schema_version": C.schema_version(), "retry_cap": C.ext()["retry_cap"], "seed": seed, "repeats": repeats, "modes": modes,
         "python": platform.python_version(), "platform": platform.platform(), "scientific_core": __version__, "git_commit": git_commit(),
@@ -303,9 +308,11 @@ def main(argv=None) -> int:
     ap.add_argument("--out", default="results/")
     ap.add_argument("--provider", choices=["offline", "live", "mock"], default="offline")
     ap.add_argument("--repeats", type=int, default=1)
+    ap.add_argument("--retry-policy", choices=["always", "smart"], default="smart")
     a = ap.parse_args(argv)
     try:
-        res = run_benchmark(a.suite, a.mode, a.seed, a.out, a.provider, a.repeats)
+        res = run_benchmark(a.suite, a.mode, a.seed, a.out, a.provider, a.repeats,
+                            retry_policy=a.retry_policy)
     except ProviderError as exc:
         print(f"UNAVAILABLE: {exc}", file=sys.stderr)
         return 2
