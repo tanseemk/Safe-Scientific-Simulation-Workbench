@@ -33,8 +33,8 @@ def op_interpret(req: dict) -> dict:
     if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > MAX_PROMPT:
         return {"error": {"code": "bad_prompt", "message": f"prompt must be 1-{MAX_PROMPT} characters"}}
     mode, provider = req.get("mode", "baseline"), req.get("provider", "offline")
-    if mode not in ("baseline", "feedback") or provider not in ("offline", "live"):
-        return {"error": {"code": "bad_request", "message": "mode must be baseline|feedback; provider offline|live"}}
+    if mode not in ("baseline", "feedback") or provider not in ("offline", "live", "mock"):
+        return {"error": {"code": "bad_request", "message": "mode must be baseline|feedback; provider offline|live|mock"}}
     return run_pipeline(prompt, get_parser(provider), mode, execute=False)
 
 

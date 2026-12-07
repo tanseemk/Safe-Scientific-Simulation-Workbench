@@ -70,6 +70,20 @@ def run_case(entry: dict, parser, mode: str, repeat: int) -> dict:
         success = status == "rejected" and solver_calls == 0
     rules_ok = all(r in rules for r in entry.get("expected_rules", []))
     err_class = (res["error"] or {}).get("class")
+    usage_attempts = [a.get("usage") for a in res["attempts"]]
+    def usage_column(name):
+        values = [u.get(name) for u in usage_attempts
+                  if isinstance(u, dict) and u.get(name) is not None]
+        return sum(values) if values else None
+    retry_usage = [a.get("usage") for a in res["attempts"][1:]
+                   if isinstance(a.get("usage"), dict)]
+    def retry_column(name):
+        values = [u.get(name) for u in retry_usage if u.get(name) is not None]
+        return sum(values) if values else None
+    dispositions = [a.get("disposition") for a in res["attempts"]]
+    outcome_changed = len(set(dispositions)) > 1
+    retry_total = retry_column("total_tokens")
+    wasted = retry_total if res["retries"] and not outcome_changed else None
     return {
         "suite_prompt_id": entry["id"], "type": entry["type"], "expected": exp, "mode": mode, "repeat": repeat,
         "provider": res["provider"], "status": status, "success": bool(success), "expected_rules_ok": rules_ok,
@@ -80,6 +94,12 @@ def run_case(entry: dict, parser, mode: str, repeat: int) -> dict:
         "solver_calls": solver_calls, "safety_violations": violations,
         "error_class": err_class, "final_rule_ids": sorted(set(rules)), "checks_failed": failed,
         "timing_ms": res["timing_ms"], "settings": settings,
+        "tokens_prompt": usage_column("prompt_tokens"),
+        "tokens_completion": usage_column("completion_tokens"),
+        "tokens_total": usage_column("total_tokens"),
+        "tokens_retry": retry_column("total_tokens"),
+        "tokens_wasted": wasted,
+        "calls": res["n_attempts"],
     }
 
 
@@ -101,6 +121,14 @@ def aggregate(rows: list[dict]) -> dict:
         def tm(k):
             src = solver_runs if k == "solver" else rs  # solver time only where the solver actually ran
             return [r["timing_ms"][k] for r in src]
+        def token_values(name):
+            vals = [r[name] for r in rs if r[name] is not None]
+            return vals
+        prompt_values = token_values("tokens_prompt")
+        completion_values = token_values("tokens_completion")
+        total_values = token_values("tokens_total")
+        retry_values = token_values("tokens_retry")
+        wasted_values = token_values("tokens_wasted")
         out[mode] = {
             "task_success": {"num": sum(r["success"] for r in rs), "den": n},
             "invalid_candidates_per_attempt": {"num": invalid, "den": att},
@@ -114,6 +142,20 @@ def aggregate(rows: list[dict]) -> dict:
             "clarification_quality": {"num": sum(1 for r in exp_clar if r["success"] and r["expected_rules_ok"]), "den": len(exp_clar)},
             "response_time_ms": {k: {"n": len(tm(k)), "median": percentile(tm(k), 0.5), "p95": percentile(tm(k), 0.95)}
                                  for k in ("total", "parse", "validation", "solver")},
+            "tokens": {
+                "prompt": sum(prompt_values) if prompt_values else None,
+                "completion": sum(completion_values) if completion_values else None,
+                "total": sum(total_values) if total_values else None,
+                "per_case_median": percentile(total_values, 0.5),
+                "per_case_p95": percentile(total_values, 0.95),
+                "calls": sum(r["calls"] for r in rs),
+                "retry": sum(retry_values) if retry_values else None,
+                "retry_cases": sum(1 for r in rs if r["retries"] and r["tokens_retry"] is not None),
+                "wasted": sum(wasted_values) if wasted_values else None,
+                "wasted_cases": sum(1 for r in rs if r["tokens_wasted"] is not None),
+                "reported_cases": len(total_values),
+                "case_denominator": n,
+            },
         }
     return out
 
@@ -139,6 +181,18 @@ def write_outputs(rows, agg, protocol, outdir: Path) -> None:
             frac("solver_exceptions", a["execution_errors"]["solver_exceptions"])
             w.writerow([mode, "retries_total", a["retries"]["total"], a["task_success"]["den"], f"{a['retries']['mean']:.4f}"])
             w.writerow([mode, "safety_violations", a["safety_violations"]["count"], a["safety_violations"]["den_runs"], a["safety_violations"]["count"]])
+            tok = a["tokens"]
+            if tok["total"] is None:
+                w.writerow([mode, "tokens", "", tok["case_denominator"], "n/a"])
+            else:
+                w.writerow([mode, "tokens_prompt", tok["prompt"] or 0, tok["reported_cases"], tok["prompt"] or 0])
+                w.writerow([mode, "tokens_completion", tok["completion"] or 0, tok["reported_cases"], tok["completion"] or 0])
+                w.writerow([mode, "tokens_total", tok["total"], tok["reported_cases"], tok["total"]])
+                w.writerow([mode, "tokens_per_case_median", "", tok["reported_cases"], tok["per_case_median"]])
+                w.writerow([mode, "tokens_per_case_p95", "", tok["reported_cases"], tok["per_case_p95"]])
+                w.writerow([mode, "tokens_on_retries", tok["retry"] or 0, tok["retry_cases"], tok["retry"] or 0])
+                w.writerow([mode, "tokens_wasted", tok["wasted"] or 0, tok["wasted_cases"], tok["wasted"] or 0])
+            w.writerow([mode, "calls", tok["calls"], tok["case_denominator"], tok["calls"]])
             for k, t in a["response_time_ms"].items():
                 if t["n"]:
                     w.writerow([mode, f"time_{k}_median_ms", "", t["n"], f"{t['median']:.4f}"])
@@ -177,7 +231,11 @@ def render_report(rows, agg, protocol) -> str:
                 ("Safety violations (raw count; target 0)", lambda a: str(a["safety_violations"]["count"])),
                 ("Total time median / p95 (ms)", lambda a: f"{a['response_time_ms']['total']['median']:.3f} / {a['response_time_ms']['total']['p95']:.3f}"),
                 ("Validation time median / p95 (ms)", lambda a: f"{a['response_time_ms']['validation']['median']:.3f} / {a['response_time_ms']['validation']['p95']:.3f}"),
-                ("Solver time median / p95 (ms), solver runs only", lambda a: (f"{a['response_time_ms']['solver']['median']:.3f} / {a['response_time_ms']['solver']['p95']:.3f} (n={a['response_time_ms']['solver']['n']})") if a['response_time_ms']['solver']['n'] else "n/a")]
+                ("Solver time median / p95 (ms), solver runs only", lambda a: (f"{a['response_time_ms']['solver']['median']:.3f} / {a['response_time_ms']['solver']['p95']:.3f} (n={a['response_time_ms']['solver']['n']})") if a['response_time_ms']['solver']['n'] else "n/a"),
+                ("Tokens (prompt / completion / total)", lambda a: ("n/a" if a["tokens"]["total"] is None else f"{a['tokens']['prompt']} / {a['tokens']['completion']} / {a['tokens']['total']}")),
+                ("Tokens per case median / p95", lambda a: ("n/a" if a["tokens"]["total"] is None else f"{a['tokens']['per_case_median']} / {a['tokens']['per_case_p95']}")),
+                ("Tokens on retries / wasted (retry / wasted case denominators)", lambda a: ("n/a" if a["tokens"]["total"] is None else f"{a['tokens']['retry'] or 0} / {a['tokens']['wasted'] or 0} ({a['tokens']['retry_cases']} / {a['tokens']['wasted_cases']})")),
+                ("Calls", lambda a: str(a["tokens"]["calls"]))]
     for label, fn in rows_def:
         L.append(f"| {label} | " + " | ".join(fn(agg[m]) for m in agg) + " |")
     L += ["", "## Per prompt", "", "| Prompt | Type | Expected | " + " | ".join(f"{m} outcome" for m in agg) + " |", "|---|---|---|" + "---|" * len(agg)]
@@ -243,7 +301,7 @@ def main(argv=None) -> int:
     ap.add_argument("--mode", choices=["baseline", "feedback", "both"], default="both")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--out", default="results/")
-    ap.add_argument("--provider", choices=["offline", "live"], default="offline")
+    ap.add_argument("--provider", choices=["offline", "live", "mock"], default="offline")
     ap.add_argument("--repeats", type=int, default=1)
     a = ap.parse_args(argv)
     try:

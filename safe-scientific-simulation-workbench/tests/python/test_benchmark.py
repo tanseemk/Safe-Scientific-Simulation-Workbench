@@ -7,6 +7,8 @@ from pathlib import Path
 from scientific_core import contract as C
 from scientific_core.benchmark import aggregate, percentile, run_benchmark, run_case
 from scientific_core.parsers import OpenAICompatibleParser, ProviderError
+from scientific_core.mock_provider import MockProvider
+from scientific_core.workflow import run_pipeline
 from helpers import ScriptedParser
 import helpers
 
@@ -93,6 +95,40 @@ class BenchmarkTests(unittest.TestCase):
             if old:
                 os.environ["S3W_LLM_API_KEY"] = old
 
+    def test_mock_provider_usage_and_mixed_aggregation(self):
+        result = run_pipeline("Mass 1 kg", MockProvider(helpers.cand()), "baseline", execute=False)
+        self.assertIsNotNone(result["usage_total"])
+        self.assertGreater(result["usage_total"]["total_tokens"], 0)
+        rows = [{
+            "suite_prompt_id": "A", "type": "execute", "expected": "execute", "mode": "feedback",
+            "repeat": 1, "provider": "mock", "status": "clarify", "success": False,
+            "expected_rules_ok": True, "flags": [], "flags_ok": True, "attempts": 2, "retries": 1,
+            "stop_reason": "no_change", "cap_exhausted": False, "invalid_candidates": 2,
+            "solver_calls": 0, "safety_violations": 0, "error_class": None,
+            "final_rule_ids": [], "checks_failed": [], "timing_ms": {"total": 1, "parse": 1, "validation": 1, "solver": 0},
+            "settings": None, "tokens_prompt": 10, "tokens_completion": 5, "tokens_total": 15,
+            "tokens_retry": 15, "tokens_wasted": 15, "calls": 2,
+        }, {
+            "suite_prompt_id": "B", "type": "execute", "expected": "execute", "mode": "feedback",
+            "repeat": 1, "provider": "mock", "status": "executed", "success": True,
+            "expected_rules_ok": True, "flags": [], "flags_ok": True, "attempts": 1, "retries": 0,
+            "stop_reason": "success", "cap_exhausted": False, "invalid_candidates": 0,
+            "solver_calls": 1, "safety_violations": 0, "error_class": None,
+            "final_rule_ids": [], "checks_failed": [], "timing_ms": {"total": 1, "parse": 1, "validation": 1, "solver": 1},
+            "settings": helpers.cand(), "tokens_prompt": None, "tokens_completion": None, "tokens_total": None,
+            "tokens_retry": None, "tokens_wasted": None, "calls": 1,
+        }]
+        a = aggregate(rows)["feedback"]["tokens"]
+        self.assertEqual(a["total"], 15)
+        self.assertEqual(a["wasted"], 15)
+        self.assertEqual(a["wasted_cases"], 1)
+
+    def test_mock_provider_benchmark_reports_token_totals(self):
+        res = run_benchmark("prompts/v1.json", "baseline", 42, self.tmp.name, "mock", 1, command="test")
+        agg = res["aggregate"]["baseline"]["tokens"]
+        self.assertGreater(agg["total"], 0)
+        self.assertEqual(agg["calls"], len(json.loads(C.PROMPTS_PATH.read_text(encoding="utf-8"))["prompts"]))
+
 
 class FakeResp:
     def __init__(self, body): self.body = body
@@ -142,6 +178,20 @@ class LiveAdapterTests(unittest.TestCase):
         opener = lambda req, timeout: FakeResp({"choices": [{"message": {"content": json.dumps(evil)}}]})  # noqa: E731
         r = run_pipeline("x", OpenAICompatibleParser(self.ENV, opener), "baseline")
         self.assertEqual(r["status"], "rejected")
+
+    def test_usage_is_parsed_and_missing_usage_is_null(self):
+        opener = lambda req, timeout: FakeResp({
+            "choices": [{"message": {"content": json.dumps(helpers.cand())}}],
+            "usage": {"prompt_tokens": 11, "completion_tokens": 7, "total_tokens": 18},
+        })
+        _, meta = OpenAICompatibleParser(self.ENV, opener).parse("Mass 1 kg")
+        self.assertEqual(meta["usage"], {"prompt_tokens": 11, "completion_tokens": 7, "total_tokens": 18})
+
+        missing = lambda req, timeout: FakeResp({
+            "choices": [{"message": {"content": json.dumps(helpers.cand())}}],
+        })
+        _, meta = OpenAICompatibleParser(self.ENV, missing).parse("Mass 1 kg")
+        self.assertEqual(meta["usage"], {"prompt_tokens": None, "completion_tokens": None, "total_tokens": None})
 
 
 if __name__ == "__main__":

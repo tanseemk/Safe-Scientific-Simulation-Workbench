@@ -120,7 +120,8 @@ class OfflineStubParser:
                     value, unit, snippet = hit
                     candidate[name] = {"value": _num(value), "unit": unit} if unit else _num(value)
                     provenance[name] = {"source": "prompt", "method": "stub-lenient", "text": snippet}
-        return candidate, {"provenance": provenance, "flags": flags, "parser": self.name, "attempt": attempt}
+        return candidate, {"provenance": provenance, "flags": flags, "parser": self.name, "attempt": attempt,
+                           "usage": None}
 
 
 class OpenAICompatibleParser:
@@ -173,6 +174,15 @@ class OpenAICompatibleParser:
         except urllib.error.URLError as e:
             kind = "timeout" if isinstance(e.reason, (socket.timeout, TimeoutError)) else "network"
             raise ProviderError(kind, str(e.reason)) from e
+        raw_usage = payload.get("usage") if isinstance(payload, dict) else None
+        if isinstance(raw_usage, dict):
+            usage = {
+                "prompt_tokens": raw_usage.get("prompt_tokens"),
+                "completion_tokens": raw_usage.get("completion_tokens"),
+                "total_tokens": raw_usage.get("total_tokens"),
+            }
+        else:
+            usage = {"prompt_tokens": None, "completion_tokens": None, "total_tokens": None}
         try:
             candidate = json.loads(payload["choices"][0]["message"]["content"])
         except (KeyError, IndexError, ValueError, TypeError) as e:
@@ -180,7 +190,8 @@ class OpenAICompatibleParser:
         if not isinstance(candidate, dict):
             raise ProviderError("bad_response", "provider JSON was not an object")
         prov = {k: {"source": "llm", "method": self.name, "text": ""} for k in candidate}
-        return candidate, {"provenance": prov, "flags": detect_flags(prompt), "parser": self.name, "attempt": attempt}
+        return candidate, {"provenance": prov, "flags": detect_flags(prompt), "parser": self.name, "attempt": attempt,
+                           "usage": usage}
 
 
 def _strip(node):
@@ -197,4 +208,16 @@ def get_parser(provider: str):
         return OfflineStubParser()
     if provider == "live":
         return OpenAICompatibleParser()
+    if provider == "mock":
+        from .mock_provider import MockProvider
+        return MockProvider({
+            "model": "damped_spring",
+            "mass": {"value": 1, "unit": "kg"},
+            "stiffness": {"value": 20, "unit": "N/m"},
+            "damping": {"value": 0.8, "unit": "N·s/m"},
+            "x0": {"value": 0.1, "unit": "m"},
+            "v0": {"value": 0, "unit": "m/s"},
+            "duration": {"value": 5, "unit": "s"},
+            "dt": {"value": 0.01, "unit": "s"},
+        })
     raise ValueError(f"unknown provider: {provider}")

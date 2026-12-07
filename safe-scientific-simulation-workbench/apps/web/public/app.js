@@ -327,6 +327,13 @@
     row('Total time median / p95 (ms)', (a) => `${num(a.response_time_ms.total.median)} / ${num(a.response_time_ms.total.p95)}`);
     row('Validation time median / p95 (ms)', (a) => `${num(a.response_time_ms.validation.median)} / ${num(a.response_time_ms.validation.p95)}`);
     row('Solver time median / p95 (ms), runs only', (a) => (a.response_time_ms.solver.n ? `${num(a.response_time_ms.solver.median)} / ${num(a.response_time_ms.solver.p95)} (n=${a.response_time_ms.solver.n})` : 'n/a'));
+    if (B.tokens && F.tokens) {
+      const tokenRow = (label, fn) => row(label, fn);
+      tokenRow('Tokens prompt / completion / total', (a) => (a.tokens.total == null ? 'n/a' : `${a.tokens.prompt ?? 'n/a'} / ${a.tokens.completion ?? 'n/a'} / ${a.tokens.total}`));
+      tokenRow('Tokens per case median / p95', (a) => (a.tokens.total == null ? 'n/a' : `${num(a.tokens.per_case_median)} / ${num(a.tokens.per_case_p95)}`));
+      tokenRow('Tokens retries / wasted', (a) => (a.tokens.total == null ? 'n/a' : `${a.tokens.retry ?? 0} / ${a.tokens.wasted ?? 0}`));
+      tokenRow('Calls', (a) => String(a.tokens.calls));
+    }
     const pr = $('prompt-rows'); clear(pr);
     const ids = [...new Set(j.per_prompt.map((x) => x.suite_prompt_id))];
     for (const id of ids) {

@@ -84,6 +84,7 @@ def run_pipeline(prompt: str, parser, mode: str = "baseline", execute: bool = Tr
         att["parse_ms"] = _ms(t0)
         parse_ms += att["parse_ms"]
         flags = meta.get("flags", flags)
+        att["usage"] = meta.get("usage")
         t1 = time.perf_counter()
         report = validate_candidate(candidate)
         att["validation_ms"] = _ms(t1)
@@ -123,6 +124,17 @@ def run_pipeline(prompt: str, parser, mode: str = "baseline", execute: bool = Tr
     total_ms = _ms(t_start)
     settings_dict = final_report.settings.to_dict() if final_report is not None and final_report.settings else None
     last = attempts[-1] if attempts else {}
+    usage_columns = ("prompt_tokens", "completion_tokens", "total_tokens")
+    usage_total = {}
+    any_usage = False
+    for column in usage_columns:
+        values = [a.get("usage", {}).get(column) for a in attempts
+                  if isinstance(a.get("usage"), dict) and a["usage"].get(column) is not None]
+        if values:
+            any_usage = True
+            usage_total[column] = sum(values)
+        else:
+            usage_total[column] = None
     return {
         "prompt": prompt, "mode": mode, "provider": getattr(parser, "name", "?"), "status": status,
         "stop_reason": stop_reason, "attempts": attempts, "n_attempts": len(attempts), "retries": max(0, len(attempts) - 1),
@@ -131,6 +143,7 @@ def run_pipeline(prompt: str, parser, mode: str = "baseline", execute: bool = Tr
         "validation": final_report.to_dict() if final_report is not None else None,
         "execution": final_exec, "error": error,
         "timing_ms": {"total": total_ms, "parse": parse_ms, "validation": validation_ms, "solver": solver_ms},
+        "usage_total": usage_total if any_usage else None,
         "record": _record(settings_dict, mode, getattr(parser, "name", "?")) if settings_dict else None,
     }
 

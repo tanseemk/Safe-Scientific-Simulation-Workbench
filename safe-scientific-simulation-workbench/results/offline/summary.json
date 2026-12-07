@@ -1,6 +1,6 @@
 {
   "protocol": {
-    "generated_at": "2026-12-07T08:55:47+00:00",
+    "generated_at": "2026-12-07T09:01:43+00:00",
     "provider": "offline",
     "parser": "offline-stub v1.0.0",
     "suite": {
@@ -20,7 +20,7 @@
     "python": "3.12.10",
     "platform": "Windows-11-10.0.26300-SP0",
     "scientific_core": "1.0.0",
-    "git_commit": "5e6b8bd3e12341aa69e4a1272dd427c3c146a5f3",
+    "git_commit": "e1a723676432f9baca1ac952ddcd76c118cbf48d",
     "command": "python -m scientific_core.benchmark --suite prompts/v1.json --mode both --seed 42 --out results/",
     "timer_boundary": "total_ms runs from the start of the first parser call to the end of the last validation/solver step of a case; it excludes process start-up and result serialisation and includes provider latency in live mode.",
     "seed_note": "The seed fixes prompt order only; the live adapter does not forward it to the provider."
@@ -70,24 +70,38 @@
       "response_time_ms": {
         "total": {
           "n": 10,
-          "median": 0.1854999991337536,
-          "p95": 11.116200001197285
+          "median": 0.4091000009793788,
+          "p95": 16.41129999916302
         },
         "parse": {
           "n": 10,
-          "median": 0.0932000002649147,
-          "p95": 11.026099999071448
+          "median": 0.19239999892306514,
+          "p95": 16.264299998510978
         },
         "validation": {
           "n": 10,
-          "median": 0.06620000021939632,
-          "p95": 0.09800000043469481
+          "median": 0.1365000007353956,
+          "p95": 0.25829999867710285
         },
         "solver": {
           "n": 3,
-          "median": 1.4658999989478616,
-          "p95": 4.907000000457629
+          "median": 3.227000001061242,
+          "p95": 10.695300001316355
         }
+      },
+      "tokens": {
+        "prompt": null,
+        "completion": null,
+        "total": null,
+        "per_case_median": null,
+        "per_case_p95": null,
+        "calls": 10,
+        "retry": null,
+        "retry_cases": 0,
+        "wasted": null,
+        "wasted_cases": 0,
+        "reported_cases": 0,
+        "case_denominator": 10
       }
     },
     "feedback": {
@@ -134,24 +148,38 @@
       "response_time_ms": {
         "total": {
           "n": 10,
-          "median": 0.31210000088321976,
-          "p95": 15.169499998592073
+          "median": 0.8094999993772944,
+          "p95": 33.535000000483706
         },
         "parse": {
           "n": 10,
-          "median": 0.15700000039942097,
-          "p95": 15.040300000691786
+          "median": 0.2803999996103812,
+          "p95": 33.36669999953301
         },
         "validation": {
           "n": 10,
-          "median": 0.08619999971415382,
-          "p95": 0.12380000043776818
+          "median": 0.1792999992176192,
+          "p95": 0.3978000004281057
         },
         "solver": {
           "n": 4,
-          "median": 0.9993999992730096,
-          "p95": 4.9152999999932945
+          "median": 2.491799999916111,
+          "p95": 3.5367000000405824
         }
+      },
+      "tokens": {
+        "prompt": null,
+        "completion": null,
+        "total": null,
+        "per_case_median": null,
+        "per_case_p95": null,
+        "calls": 17,
+        "retry": null,
+        "retry_cases": 0,
+        "wasted": null,
+        "wasted_cases": 0,
+        "reported_cases": 0,
+        "case_denominator": 10
       }
     }
   }
