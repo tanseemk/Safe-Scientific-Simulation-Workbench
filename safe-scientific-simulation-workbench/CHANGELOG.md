@@ -30,3 +30,8 @@
 - Added skipped-retry and stop-reason accounting.
 - Measured 10/10 task success for both policies on the pilot fixture; smart used
   2 retries versus 7 for always.
+
+### T06: evidence bundle command
+
+- Added secret-scanned evidence zip collection and a generated evidence report.
+- Live evidence remains unavailable until a real provider run is committed.

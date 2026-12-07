@@ -7,6 +7,8 @@
   "engines": { "node": ">=22" },
   "scripts": {
     "doctor": "node scripts/doctor.js",
+    "evidence": "node scripts/py.js scripts/collect_evidence.py",
+    "evidence:report": "node scripts/py.js scripts/build_evidence_report.py",
     "dev": "node apps/web/server.js",
     "start": "node apps/web/server.js",
     "test": "npm run test:py && npm run test:node",

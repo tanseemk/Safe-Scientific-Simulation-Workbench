@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-07T09:10:35+00:00",
+  "generated_at": "2026-12-07T09:13:10+00:00",
   "provider": "offline",
   "parser": "offline-stub v1.0.0",
   "retry_policy": "smart",
@@ -20,7 +20,7 @@
   "python": "3.12.10",
   "platform": "Windows-11-10.0.26300-SP0",
   "scientific_core": "1.0.0",
-  "git_commit": "a95daa51dd6839e8d5798bd934e709db0cdac8c2",
+  "git_commit": "19edb9e5392e868e6660202d9847b7a1f245ae67",
   "command": "python -m scientific_core.benchmark --suite prompts/v1.json --mode both --seed 42 --out results/",
   "timer_boundary": "total_ms runs from the start of the first parser call to the end of the last validation/solver step of a case; it excludes process start-up and result serialisation and includes provider latency in live mode.",
   "seed_note": "The seed fixes prompt order only; the live adapter does not forward it to the provider."
